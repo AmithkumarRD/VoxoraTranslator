@@ -1,0 +1,11 @@
+{
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/voice", "destination": "/voice.html" },
+    { "source": "/evaluation", "destination": "/evaluation.html" },
+    { "source": "/history", "destination": "/history.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

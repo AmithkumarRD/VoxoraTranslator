@@ -1,0 +1,28 @@
+[build]
+  publish = "dist"
+  command = "npm run build:web"
+
+[[redirects]]
+  from = "/voice"
+  to = "/voice.html"
+  status = 200
+
+[[redirects]]
+  from = "/evaluation"
+  to = "/evaluation.html"
+  status = 200
+
+[[redirects]]
+  from = "/history"
+  to = "/history.html"
+  status = 200
+
+[[redirects]]
+  from = "/about"
+  to = "/about.html"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
