@@ -34,3 +34,6 @@ Thumbs.db
 
 # NLTK downloaded data
 nltk_data/
+
+__pycache__/
+*.pyc
