@@ -303,7 +303,7 @@ export default function VoiceTranslationScreen() {
             Voice <Text style={{ color: colors.accentPrimary }}>Translation</Text>
           </Text>
           <Text style={[styles.heroSubtitle, { color: colors.textSecondary }]}>
-            Speak in any of the 17 supported languages. Convert speech to text, translate via Meta NLLB-200 and AI4Bharat IndicTrans2, and listen to spoken translations in real time.
+            Speak in any of the 17 supported languages. Convert speech to text, translate via Google Gemini AI, and listen to spoken translations in real time.
           </Text>
 
           {/* LANGUAGE SELECTOR BAR */}
@@ -439,7 +439,7 @@ export default function VoiceTranslationScreen() {
               {isRecording
                 ? 'Speak clearly into your microphone. Tap stop when finished.'
                 : isTranslating
-                ? 'Connecting to Meta NLLB-200 / AI4Bharat IndicTrans2 via FastAPI...'
+                ? 'Translating via Google Gemini AI engine...'
                 : hasSpeechRecognitionSupport
                 ? `Ready for ${sourceLang.name} → ${targetLang.name} voice translation`
                 : 'Speech recognition requires a supported web browser'}
@@ -725,7 +725,7 @@ export default function VoiceTranslationScreen() {
                 </View>
               ) : (
                 <Text style={[styles.footerMeta, { color: colors.textMuted }]}>
-                  Powered by Meta NLLB-200 & AI4Bharat IndicTrans2
+                  Powered by Google Gemini AI Multilingual Engine
                 </Text>
               )}
             </View>

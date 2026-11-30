@@ -1,0 +1,9 @@
+{
+  "name": "voxora-root",
+  "version": "1.0.0",
+  "description": "VOXORA Multilingual Translation & Evaluation Web Platform",
+  "private": true,
+  "scripts": {
+    "build": "cd frontend && npm install && npm run build:web"
+  }
+}

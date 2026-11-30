@@ -37,9 +37,8 @@ export const DisclaimerBanner: React.FC<DisclaimerBannerProps> = ({ compact = fa
         <Text style={[styles.text, { color: colors.textSecondary }]}>
           <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Neural Translation: </Text>
           Powered live by{' '}
-          <Text style={{ color: colors.accentPrimary, fontWeight: '700' }}>Meta NLLB-200</Text> &{' '}
-          <Text style={{ color: colors.accentSecondary, fontWeight: '700' }}>AI4Bharat IndicTrans2</Text>{' '}
-          via Python FastAPI backend.
+          <Text style={{ color: colors.accentPrimary, fontWeight: '700' }}>Google Gemini AI</Text>{' '}
+          multilingual serverless engine.
         </Text>
       </View>
     </View>

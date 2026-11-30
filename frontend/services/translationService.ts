@@ -79,10 +79,10 @@ export function detectLanguageByScript(text: string): Language {
 
 /**
  * Real AI-Powered Translation API Service.
- * Connects directly to the Python FastAPI backend hosting Meta NLLB-200 and AI4Bharat IndicTrans2.
+ * Connects directly to the Vercel serverless translation API powered by Google Gemini.
  * 
  * Strict Error Handling Requirements:
- * - If backend is offline, shows clear actionable error.
+ * - If API is offline or quota reached, shows clear actionable error.
  * - If language pair is unsupported, explains it.
  * - Never silently returns original input as a translation.
  * - Never falls back to mock translation.
@@ -122,7 +122,7 @@ export async function translateText(
     );
   }
 
-  // 4. Dispatch Real Neural Translation Request to FastAPI Backend
+  // 4. Dispatch Real AI Translation Request to Serverless Backend
   const endpointUrl = `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.TRANSLATE}`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), API_CONFIG.TIMEOUT_MS);
@@ -160,13 +160,13 @@ export async function translateText(
     const data = await response.json();
 
     if (!data.translated_text || !data.translated_text.trim()) {
-      throw new Error('The neural translation model returned an empty translation.');
+      throw new Error('The translation engine returned an empty translation.');
     }
 
     // Strict Check: Never silently return original input as translation
     if (data.translated_text.trim() === text.trim() && text.trim().length > 3) {
       throw new Error(
-        `Neural translation produced identical output for '${resolvedSource.name} → ${resolvedTarget.name}'. Please verify the input script.`
+        `Translation produced identical output for '${resolvedSource.name} → ${resolvedTarget.name}'. Please verify the input script.`
       );
     }
 
@@ -178,7 +178,7 @@ export async function translateText(
       targetLang: resolvedTarget,
       detectedLang: detected,
       isMock: false,
-      modelName: data.model_used || 'Meta NLLB-200 (600M)',
+      modelName: data.model_used || 'Google Gemini',
       latencyMs: Math.round(totalLatency),
       timestamp: Date.now(),
       characterCount: text.length,
@@ -186,7 +186,7 @@ export async function translateText(
   } catch (err: any) {
     clearTimeout(timeoutId);
 
-    // Check if network failed / backend unreachable
+    // Check if network failed / API unreachable
     const isNetworkError =
       err.name === 'AbortError' ||
       err.message?.includes('Network request failed') ||
@@ -195,13 +195,13 @@ export async function translateText(
 
     if (isNetworkError) {
       throw new Error(
-        `Backend server is offline or unreachable at ${API_CONFIG.BASE_URL}.\n\n` +
-        `• If running locally: start with 'python -m uvicorn backend.main:app --port 8000'\n` +
-        `• If deployed in production: verify your backend URL in EXPO_PUBLIC_API_URL and ensure backend CORS is enabled.`
+        `Translation API is unreachable at ${endpointUrl || '/api/translate'}.\n\n` +
+        `• On Vercel: verify GEMINI_API_KEY is configured in your Vercel Project Settings.\n` +
+        `• On Localhost: run 'npx vercel dev' to run serverless functions locally, or set EXPO_PUBLIC_API_URL to your deployed domain.`
       );
     }
 
     // Re-throw meaningful validation or model error
-    throw new Error(err.message || 'Translation failed. Please check backend connection.');
+    throw new Error(err.message || 'Translation failed. Please check your connection.');
   }
 }

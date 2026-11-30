@@ -258,7 +258,7 @@ export async function evaluateTranslations(
         : (references as string[]))
       : [];
 
-    const response = await fetch(`${API_CONFIG.BASE_URL}/evaluate`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.EVALUATE}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

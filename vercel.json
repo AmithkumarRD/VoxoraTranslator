@@ -1,0 +1,15 @@
+{
+  "buildCommand": "cd frontend && npm install && npm run build:web",
+  "outputDirectory": "frontend/dist",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/translate", "destination": "/api/translate" },
+    { "source": "/evaluate", "destination": "/api/evaluate" },
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/voice", "destination": "/voice.html" },
+    { "source": "/evaluation", "destination": "/evaluation.html" },
+    { "source": "/history", "destination": "/history.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}
