@@ -15,8 +15,6 @@ venv/
 # AI model caches
 .cache/
 huggingface/
-models/
-**/models/
 *.safetensors
 *.bin
 
