@@ -34,6 +34,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     service: 'VOXORA Multilingual Translation API',
     engine: 'Google Gemini',
     gemini_key_configured: hasApiKey,
+    primary_model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+    fallback_model: 'gemini-3.5-flash-lite',
     supported_languages: 17,
     runtime: 'Vercel Serverless (Node.js)',
   });

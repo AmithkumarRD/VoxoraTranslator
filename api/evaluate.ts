@@ -222,7 +222,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const hypotheses: string[] = body.hypotheses || [];
   const rawReferences = body.references;
-  const modelName = body.model_name || 'Model';
+  const modelName = body.model_name || 'Google Gemini';
   const languagePair = body.language_pair || 'en-xx';
   const inferenceTimeMs = body.inference_time_ms ?? null;
 

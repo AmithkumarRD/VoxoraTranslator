@@ -5,8 +5,9 @@
  * Real AI-Powered Translation using Google Gemini API.
  * - Secure server-side execution: GEMINI_API_KEY is never exposed to the client.
  * - Supports all 17 VOXORA Indian & International languages + Auto-Detect.
- * - Resilient model fallback (gemini-2.5-flash -> gemini-2.0-flash -> gemini-1.5-flash).
- * - Full input validation, quota/timeout handling, and CORS compliance.
+ * - Primary Model: gemini-3.8-flash (high performance & accuracy)
+ * - Fallback Model: gemini-3.5-flash-lite (high efficiency & resilient fallback)
+ * - Resilient model fallback logic with full diagnostic error reporting.
  */
 
 // Custom minimal types compatible with Vercel Serverless Functions and Expo/TS
@@ -45,11 +46,39 @@ export const SUPPORTED_LANGUAGES: Record<string, { name: string; nativeName: str
   ar: { name: 'Arabic', nativeName: 'العربية', script: 'Arabic' },
 };
 
-const GEMINI_MODELS = [
-  process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-1.5-flash',
-];
+const DEFAULT_PRIMARY_MODEL = 'gemini-3.8-flash';
+const DEFAULT_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+
+/**
+ * Builds the prioritized model fallback chain:
+ * 1. process.env.GEMINI_MODEL (if specified)
+ * 2. gemini-3.8-flash (Primary standard model)
+ * 3. gemini-3.5-flash-lite (High-efficiency fallback model)
+ */
+function getModelChain(): string[] {
+  const envModel = process.env.GEMINI_MODEL?.trim();
+  const models: string[] = [];
+
+  if (envModel) {
+    models.push(envModel);
+  }
+  if (!models.includes(DEFAULT_PRIMARY_MODEL)) {
+    models.push(DEFAULT_PRIMARY_MODEL);
+  }
+  if (!models.includes(DEFAULT_FALLBACK_MODEL)) {
+    models.push(DEFAULT_FALLBACK_MODEL);
+  }
+
+  return models;
+}
+
+function formatModelDisplayName(model: string): string {
+  if (model === 'gemini-3.8-flash') return 'Google Gemini 3.8 Flash';
+  if (model === 'gemini-3.5-flash-lite') return 'Google Gemini 3.5 Flash Lite';
+  if (model.includes('flash-lite')) return `Google Gemini Flash Lite (${model})`;
+  if (model.includes('flash')) return `Google Gemini Flash (${model})`;
+  return `Google Gemini (${model})`;
+}
 
 function setCorsHeaders(res: ApiResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -69,7 +98,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(405).json({ detail: `Method ${req.method} not allowed. Use POST.` });
   }
 
-  // 1. Verify Gemini API Key
+  // 1. Verify Gemini API Key (Strictly Server-Side)
   const apiKey =
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_API_KEY ||
@@ -138,7 +167,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const targetDesc = `${targetLangMeta.name} (${targetLangMeta.nativeName})`;
 
   const systemInstructionText =
-    'You are a professional machine translation engine for the VOXORA multilingual AI platform. ' +
+    'You are a professional neural machine translation engine for the VOXORA multilingual AI platform. ' +
     'Translate the given text accurately, idiomatically, and faithfully into the target language. ' +
     'Output ONLY the raw translated text. Do NOT include explanations, notes, greetings, quotes, or markdown backticks.';
 
@@ -151,18 +180,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     `Text to translate:\n${inputText}`;
 
   // 4. Execute Gemini Translation with Model Fallback
+  const modelsToAttempt = getModelChain();
   const startTime = Date.now();
-  let lastError: any = null;
+  const failureLog: Array<{ model: string; status?: number; error: string }> = [];
   let translatedText = '';
   let successfulModel = '';
 
-  for (const model of GEMINI_MODELS) {
+  for (const model of modelsToAttempt) {
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 25000);
 
-      const geminiResponse = await fetch(endpoint, {
+      let geminiResponse = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -187,6 +217,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
       clearTimeout(timeoutId);
 
+      // Handle potential 400 from older/specific models if systemInstruction is rejected
+      if (!geminiResponse.ok && geminiResponse.status === 400) {
+        let err400Json: any = null;
+        try {
+          err400Json = await geminiResponse.clone().json();
+        } catch {
+          // ignore
+        }
+        const err400Msg = (err400Json?.error?.message || '').toLowerCase();
+        if (err400Msg.includes('systeminstruction') || err400Msg.includes('unknown field')) {
+          const retryController = new AbortController();
+          const retryTimeoutId = setTimeout(() => retryController.abort(), 25000);
+          geminiResponse = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: userPromptText }] }],
+              generationConfig: { temperature: 0.1, maxOutputTokens: 4096 },
+            }),
+            signal: retryController.signal,
+          });
+          clearTimeout(retryTimeoutId);
+        }
+      }
+
       if (!geminiResponse.ok) {
         let errJson: any = null;
         try {
@@ -195,30 +250,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           // ignore
         }
 
-        const errMsg = errJson?.error?.message || geminiResponse.statusText;
+        const errMsg = errJson?.error?.message || geminiResponse.statusText || 'Unknown error';
         const errStatus = geminiResponse.status;
 
-        // Model not found (404) -> fallback to next model
-        if (errStatus === 404) {
-          lastError = new Error(`Model ${model} not available: ${errMsg}`);
-          continue;
-        }
-
-        // Quota / Rate limit (429)
-        if (errStatus === 429) {
-          return res.status(429).json({
-            detail: `Google Gemini API quota exceeded or rate limit reached: ${errMsg}. Please check your Google AI Studio plan.`,
-          });
-        }
-
-        // Invalid API Key (400 or 403)
-        if (errStatus === 401 || errStatus === 403) {
+        // Invalid API Key (401 or 403 API key invalid) - stop immediately
+        if (errStatus === 401 || (errStatus === 403 && errMsg.toLowerCase().includes('api key'))) {
           return res.status(401).json({
-            detail: `Google Gemini API key authorization failed (${errStatus}): ${errMsg}. Please verify your GEMINI_API_KEY.`,
+            detail: `Google Gemini API key authorization failed (${errStatus}): ${errMsg}. Please verify your GEMINI_API_KEY in Vercel.`,
           });
         }
 
-        lastError = new Error(`Gemini API error (${errStatus}): ${errMsg}`);
+        failureLog.push({
+          model,
+          status: errStatus,
+          error: errMsg,
+        });
+
+        // Continue to the next fallback model (e.g. 404 model not found, 429 quota/rate limit, 500/503 server error)
         continue;
       }
 
@@ -229,37 +277,52 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       if (candidateText && candidateText.trim()) {
         translatedText = candidateText.trim();
         successfulModel = model;
-        break;
+        break; // Successfully translated!
       } else {
-        lastError = new Error('Gemini API returned an empty response candidate.');
+        const finishReason = candidate?.finishReason || 'EMPTY';
+        failureLog.push({
+          model,
+          error: `Empty translation candidate returned (finishReason: ${finishReason}).`,
+        });
+        continue;
       }
     } catch (err: any) {
       if (err.name === 'AbortError') {
-        return res.status(504).json({ detail: 'Translation request timed out after 25 seconds.' });
+        failureLog.push({
+          model,
+          status: 504,
+          error: 'Translation request timed out after 25 seconds.',
+        });
+        continue;
       }
-      lastError = err;
+      failureLog.push({
+        model,
+        error: err.message || 'Network error connecting to Gemini API.',
+      });
+      continue;
     }
   }
 
+  // 5. If all models fail, return comprehensive diagnostic error
   if (!translatedText) {
-    const errorMsg = lastError?.message || 'Failed to generate translation via Gemini API.';
-    return res.status(500).json({ detail: `Translation failed: ${errorMsg}` });
+    const isAllRateLimited = failureLog.length > 0 && failureLog.every((f) => f.status === 429);
+    const statusCode = isAllRateLimited ? 429 : 500;
+    const summary = failureLog
+      .map((f) => `[${f.model}${f.status ? ` (HTTP ${f.status})` : ''}: ${f.error}]`)
+      .join(' | ');
+
+    return res.status(statusCode).json({
+      detail: `Translation failed across all attempted models (${modelsToAttempt.join(', ')}): ${summary}`,
+    });
   }
 
   const processingTimeMs = Date.now() - startTime;
-
-  // Format model display name
-  const modelDisplayName = successfulModel.includes('2.5')
-    ? 'Google Gemini 2.5 Flash'
-    : successfulModel.includes('2.0')
-    ? 'Google Gemini 2.0 Flash'
-    : 'Google Gemini 1.5 Flash';
 
   return res.status(200).json({
     translated_text: translatedText,
     source_language: sourceLang,
     target_language: targetLang,
-    model_used: modelDisplayName,
+    model_used: formatModelDisplayName(successfulModel),
     processing_time_ms: processingTimeMs,
   });
 }

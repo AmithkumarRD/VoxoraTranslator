@@ -72,7 +72,7 @@ export default function ModelEvaluationScreen() {
   const [customReference, setCustomReference] = useState(
     'Artificial intelligence and natural language processing empower worldwide multilingual communication.'
   );
-  const [customModelName, setCustomModelName] = useState('Meta NLLB-200');
+  const [customModelName, setCustomModelName] = useState('Google Gemini 3.8 Flash');
   const [customEvaluationResult, setCustomEvaluationResult] = useState<ModelEvaluationResult | null>(null);
 
   // Benchmark Dataset Selection
